@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>塔罗牌心理状态解读 | Vue版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tarot: {
+                            purple: '#5D3FD3',
+                            gold: '#D4AF37',
+                            dark: '#1A1A2E',
+                            light: '#F5F5F7'
+                        }
+                    },
+                    fontFamily: {
+                        tarot: ['Garamond', 'Georgia', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .card-shadow {
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+            }
+            .card-hover {
+                transition: all 0.3s ease;
+            }
+            .card-hover:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+            }
+            .tarot-border {
+                border-image: linear-gradient(to right, #D4AF37, #5D3FD3) 1;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-tarot-dark to-gray-900 min-h-screen text-tarot-light font-tarot">
+    <div id="app" class="container mx-auto px-4 py-8 max-w-6xl">
+        <header class="text-center mb-12">
+            <h1 class="text-[clamp(2rem,5vw,3.5rem)] font-bold mb-4 text-tarot-gold">
+                <i class="fa fa-star mr-3"></i>塔罗牌心理状态解读
+            </h1>
+            <p class="text-lg text-gray-300 max-w-3xl mx-auto">
+                本工具将随机抽取3张大阿尔卡那牌和2张小阿尔卡那牌，为你提供心理状态的解读参考
+            </p>
+        </header>
+
+        <div class="flex justify-center mb-10">
+            <button @click="drawCards" class="bg-gradient-to-r from-tarot-purple to-indigo-700 hover:from-indigo-700 hover:to-tarot-purple text-white font-bold py-3 px-8 rounded-full text-lg transition-all duration-300 shadow-lg hover:shadow-xl flex items-center">
+                <i class="fa fa-random mr-2"></i> 抽取塔罗牌
+            </button>
+        </div>
+
+        <div id="cardResult" :class="showResult ? 'opacity-100' : 'opacity-0'" class="transition-opacity duration-700">
+            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 mb-10">
+                <!-- 大阿尔卡那牌 -->
+                <div v-for="(card, index) in majorCards" :key="'major-' + index" class="bg-gray-800 rounded-lg p-5 card-shadow card-hover border-2 border-tarot-gold">
+                    <div class="text-tarot-gold text-sm mb-1">大阿尔卡那 #{{ card.number }}</div>
+                    <h3 class="text-xl font-bold mb-2 text-center">{{ card.data.name }}</h3>
+                    <div class="h-1 w-16 bg-tarot-gold mx-auto my-3"></div>
+                    <p class="text-gray-300 text-sm">{{ card.data.meaning }}</p>
+                </div>
+
+                <!-- 小阿尔卡那牌 -->
+                <div v-for="(card, index) in minorCards" :key="'minor-' + index" class="bg-gray-800 rounded-lg p-5 card-shadow card-hover border-2 border-tarot-purple">
+                    <div class="text-tarot-purple text-sm mb-1">小阿尔卡那</div>
+                    <h3 class="text-xl font-bold mb-2 text-center">{{ card.suit.name }} {{ card.numberMeaning }}</h3>
+                    <div class="h-1 w-16 bg-tarot-purple mx-auto my-3"></div>
+                    <p class="text-gray-300 text-xs">元素: {{ card.suit.element }}</p>
+                    <p class="text-gray-300 text-xs mt-1">代表: {{ card.suit.meaning }}</p>
+                </div>
+            </div>
+
+            <div class="bg-gray-800/70 backdrop-blur-sm rounded-lg p-6 border border-tarot-gold/30">
+                <h2 class="text-2xl font-bold mb-4 text-tarot-gold">综合解读</h2>
+                <div id="interpretation" class="text-gray-200 leading-relaxed" v-html="interpretation"></div>
+            </div>
+        </div>
+
+        <footer class="mt-16 text-center text-gray-400 text-sm">
+            <p>塔罗牌解读仅供参考，不构成专业心理建议</p>
+            <p class="mt-2">使用说明：点击"抽取塔罗牌"按钮获取你的随机牌阵和解读</p>
+        </footer>
+    </div>
+
+    <script>
+        // 创建Vue应用
+        const app = Vue.createApp({
+            data() {
+                return {
+                    // 卡牌数据
+                    majorArcana: {
+                        0: {
+                            name: "愚人",
+                            meaning: "愚人代表着天真、自由、冒险和新的开始。抽到这张牌表明你当前的心理状态可能充满了纯真和无畏，对未来抱有开放和乐观的态度。你可能正准备踏上一段新的旅程，愿意接受生活带来的各种可能性，不被过去的经验所束缚。这种心态让你能够勇敢地追求梦想，即使前路未知也无所畏惧。"
+                        },
+                        1: {
+                            name: "魔术师",
+                            meaning: "魔术师象征着创造力、行动力和个人能力。这张牌暗示你的心理状态处于积极主动的状态，能够清晰地认识自己的能力和资源，并善于运用它们来实现目标。你可能感到充满自信，思维敏捷，能够将想法转化为实际行动。这种心态让你在面对挑战时能够灵活应对，展现出强大的适应能力和创造力。"
+                        },
+                        2: {
+                            name: "女祭司",
+                            meaning: "女祭司代表着直觉、智慧、神秘和内省。抽到这张牌表明你当前的心理状态可能偏向于内省和沉思，注重内心的声音和直觉。你可能对神秘的事物感兴趣，善于观察和思考，拥有敏锐的洞察力。这种心态让你能够深入了解自己和他人，在做决策时会考虑到更深层次的因素。"
+                        },
+                        3: {
+                            name: "女皇",
+                            meaning: "女皇象征着丰饶、滋养、创造力和情感。这张牌暗示你的心理状态充满了温暖和关怀，善于滋养自己和他人。你可能感到生活富足，情感丰富，对美和艺术有敏锐的感知力。这种心态让你能够享受生活的美好，与他人建立深厚的情感联系，展现出强大的生命力和创造力。"
+                        },
+                        4: {
+                            name: "国王",
+                            meaning: "国王代表着权威、稳定、领导力和成熟。抽到这张牌表明你当前的心理状态可能处于成熟稳重的阶段，具备较强的领导力和决策能力。你可能感到自信和有力量，能够掌控局面，为自己和他人提供稳定的支持。这种心态让你在面对困难时能够保持冷静，做出明智的决策，展现出强大的责任感和担当精神。"
+                        },
+                        5: {
+                            name: "教皇",
+                            meaning: "教皇象征着传统、信仰、指导和教育。这张牌暗示你的心理状态可能比较重视传统和权威，尊重既定的规则和价值观。你可能渴望得到指导和启示，愿意接受教育和培训，不断提升自己。这种心态让你能够在社会中找到自己的位置，遵循传统的道路实现自己的目标。"
+                        },
+                        6: {
+                            name: "恋人",
+                            meaning: "恋人代表着爱情、选择、和谐和关系。抽到这张牌表明你当前的心理状态可能与情感关系密切相关，可能正在经历一段重要的感情，或者在人际关系中面临重要的选择。你可能感到内心充满爱和温暖，渴望与他人建立和谐的关系。这种心态让你能够真诚地对待他人，在关系中展现出包容和理解。"
+                        },
+                        7: {
+                            name: "战车",
+                            meaning: "战车象征着胜利、控制、意志和决心。这张牌暗示你的心理状态充满了力量和决心，能够克服困难，实现自己的目标。你可能感到自信和有动力，能够掌控自己的生活和情绪。这种心态让你在面对挑战时能够坚持不懈，展现出强大的意志力和行动力。"
+                        },
+                        8: {
+                            name: "力量",
+                            meaning: "力量代表着勇气、坚韧、内在力量和控制力。抽到这张牌表明你当前的心理状态可能具备强大的内在力量，能够勇敢地面对困难和挑战。你可能感到自信和有韧性，能够控制自己的情绪和行为。这种心态让你在面对压力时能够保持冷静，展现出强大的适应能力和抗压能力。"
+                        },
+                        9: {
+                            name: "隐士",
+                            meaning: "隐士象征着智慧、孤独、内省和探索。这张牌暗示你的心理状态可能偏向于孤独和内省，渴望通过独处来思考人生的意义和价值。你可能感到需要远离喧嚣，寻找内心的平静和智慧。这种心态让你能够深入了解自己，在探索中不断成长和进步。"
+                        },
+                        10: {
+                            name: "命运之轮",
+                            meaning: "命运之轮代表着变化、机遇、命运和循环。抽到这张牌表明你当前的心理状态可能正处于一个变化的时期，生活中可能会出现一些意想不到的机遇和挑战。你可能感到对未来充满期待和不确定，需要学会适应变化，把握机遇。这种心态让你能够以开放的心态面对生活的起伏，在变化中寻找成长的机会。"
+                        },
+                        11: {
+                            name: "正义",
+                            meaning: "正义象征着公平、公正、平衡和责任。这张牌暗示你的心理状态可能非常重视公平和正义，做事有原则，有责任感。你可能感到需要为自己的行为负责，同时也希望得到公平的对待。这种心态让你能够在处理问题时保持客观公正，展现出强大的道德感和责任感。"
+                        },
+                        12: {
+                            name: "倒吊人",
+                            meaning: "倒吊人代表着牺牲、等待、转变和视角。抽到这张牌表明你当前的心理状态可能正处于一个等待和转变的时期，可能需要做出一些牺牲来换取更好的结果。你可能感到需要换个角度看待问题，接受现状，等待时机。这种心态让你能够在困境中保持耐心和坚韧，通过转变视角来找到新的解决问题的方法。"
+                        },
+                        13: {
+                            name: "死神",
+                            meaning: "死神象征着结束、转变、重生和变革。这张牌暗示你的心理状态可能正处于一个结束和转变的时期，生活中可能会有一些重要的事情即将结束，同时也会有新的开始。你可能感到需要放下过去，接受变化，迎接新的生活。这种心态让你能够勇敢地面对结束，在变革中寻找重生的机会。"
+                        },
+                        14: {
+                            name: "节制",
+                            meaning: "节制代表平衡、调和与适度。这张牌出现时，暗示你正处于一个需要平衡生活各方面的时期，无论是情绪、工作还是人际关系。你可能正在学习如何适度地表达自己，或者在不同的选择之间寻找平衡点。这是一张积极的牌，表明你有能力在变化中保持稳定，内心有一种追求和谐的倾向，能够通过自我调节达到内心的平静。"
+                        },
+                        15: {
+                            name: "恶魔",
+                            meaning: "恶魔象征着诱惑、束缚、欲望和恐惧。抽到这张牌表明你当前的心理状态可能受到一些负面情绪和欲望的影响，可能感到被某种事物所束缚，无法自由地发展。你可能需要正视自己的欲望和恐惧，摆脱束缚，寻找内心的自由。这种心态让你能够认识到自己的问题，并有勇气去改变。"
+                        },
+                        16: {
+                            name: "塔",
+                            meaning: "塔代表着突然的变化、破坏、觉醒和重建。这张牌暗示你的心理状态可能正处于一个突然的变化时期，生活中可能会出现一些意想不到的事情，打破原有的平衡。你可能感到震惊和不安，但同时也可能从中获得觉醒，开始重建自己的生活。这种心态让你能够在危机中寻找机会，通过重建来实现自我提升。"
+                        },
+                        17: {
+                            name: "星星",
+                            meaning: "星星象征着希望、灵感、梦想和灵性。抽到这张牌表明你当前的心理状态充满了希望和灵感，对未来抱有美好的憧憬。你可能感到内心平静，有明确的梦想和目标，相信自己能够实现它们。这种心态让你能够在困难中保持乐观，通过追求梦想来找到生活的意义。"
+                        },
+                        18: {
+                            name: "月亮",
+                            meaning: "月亮代表着迷茫、恐惧、潜意识和直觉。这张牌暗示你的心理状态可能处于一种迷茫和不安的状态，可能受到潜意识中的恐惧和焦虑的影响。你可能需要关注自己的直觉，正视自己的恐惧，寻找内心的平静。这种心态让你能够深入了解自己的潜意识，在迷茫中找到前进的方向。"
+                        },
+                        19: {
+                            name: "太阳",
+                            meaning: "太阳象征着喜悦、成功、活力与温暖。这张牌代表你正处于一个充满能量和乐观的时期，内心明亮，对未来充满希望。你的心理状态可能非常积极，充满自信，能够清晰地看到前进的道路。这是一个展现自我、享受生活的好时机，人际关系也可能变得更加融洽，你从光明面观察和思考事情，对人对事充满热忱。"
+                        },
+                        20: {
+                            name: "审判",
+                            meaning: "审判代表着重生、觉醒、反思和决定。抽到这张牌表明你当前的心理状态可能正处于一个反思和决定的时期，可能需要对过去的行为和经历进行总结和评价，做出新的决定。你可能感到内心有强烈的觉醒，渴望改变自己的生活。这种心态让你能够在反思中成长，通过做出正确的决定来实现自我提升。"
+                        },
+                        21: {
+                            name: "世界",
+                            meaning: "世界牌代表圆满、完成与实现。这张牌暗示你正处于一个阶段的结束，即将迎来新的开始。你可能已经达成了某个重要目标，或者在心理层面上获得了成长和领悟。这是一种成就感和满足感的体现，同时也预示着新的可能性正在向你敞开。你的心理状态可能是平静而充实的，对自己的旅程感到满意，内心充满喜乐与豁达。"
+                        }
+                    },
+                    minorSuits: {
+                        7: {
+                            name: "权杖",
+                            element: "火",
+                            meaning: "代表行动、创造力、热情与野心"
+                        },
+                        8: {
+                            name: "圣杯",
+                            element: "水",
+                            meaning: "代表情感、爱、直觉与关系"
+                        },
+                        1: {
+                            name: "宝剑",
+                            element: "风",
+                            meaning: "代表思想、沟通、挑战与决策"
+                        },
+                        0: {
+                            name: "星币",
+                            element: "土",
+                            meaning: "代表物质、财富、实际与安全感"
+                        }
+                    },
+                    minorNumbers: {
+                        1: "Ace（王牌）- 新的开始、潜力",
+                        2: "二 - 平衡、选择",
+                        3: "三 - 成长、合作",
+                        4: "四 - 稳定、保护",
+                        5: "五 - 冲突、挑战",
+                        6: "六 - 和谐、给予与接受",
+                        7: "七 - 坚持、防御",
+                        8: "八 - 专注、进步",
+                        9: "九 - 满足、自律",
+                        10: "十 - 完成、循环",
+                        11: "侍从 - 学习、探索",
+                        12: "骑士 - 行动、冒险",
+                        13: "王后 - 滋养、直觉",
+                        14: "国王 - 权威、成熟"
+                    },
+
+                    // 状态数据
+                    majorCards: [],
+                    minorCards: [],
+                    interpretation: '',
+                    showResult: false
+                }
+            },
+            methods: {
+                // 抽取大阿尔卡那牌
+                drawMajorArcana() {
+                    const cards = [];
+                    for (let i = 0; i < 3; i++) {
+                        const cardNumber = Math.floor(Math.random() * 22);
+                        cards.push({
+                            number: cardNumber,
+                            data: this.majorArcana[cardNumber]
+                        });
+                    }
+                    return cards;
+                },
+
+                // 抽取小阿尔卡那牌
+                drawMinorArcana() {
+                    const cards = [];
+                    const suitNumbers = [7, 8, 1, 0];
+                    for (let i = 0; i < 2; i++) {
+                        const suitNumber = suitNumbers[Math.floor(Math.random() * suitNumbers.length)];
+                        const cardNumber = Math.floor(Math.random() * 14) + 1;
+
+                        cards.push({
+                            suitNumber,
+                            cardNumber,
+                            suit: this.minorSuits[suitNumber],
+                            numberMeaning: this.minorNumbers[cardNumber]
+                        });
+                    }
+                    return cards;
+                },
+
+                // 生成综合解读
+                generateInterpretation(majorCards, minorCards) {
+                    let interpretation = "<p>根据你抽取的塔罗牌组合，你的当前心理状态可以从以下几个方面来理解：</p>";
+
+                    interpretation += "<p class='mt-3'><strong>核心能量：</strong>";
+                    majorCards.forEach(card => {
+                        interpretation += ` ${card.data.name}带来的能量暗示${card.data.meaning.substring(0, 60)}`;
+                    });
+                    interpretation += "</p>";
+
+                    interpretation += "<p class='mt-3'><strong>生活领域影响：</strong>";
+                    minorCards.forEach(card => {
+                        interpretation += ` 在${card.suit.name}所代表的${card.suit.meaning}领域，你正经历着${card.numberMeaning.toLowerCase()}的影响，这可能会对你的心理状态产生特定的作用。`;
+                    });
+                    interpretation += "</p>";
+
+                    interpretation += "<p class='mt-3'><strong>整体洞察：</strong> 综合来看，这些牌暗示你正处于一个";
+
+                    // 根据大阿尔卡那牌组合添加一些综合描述
+                    const hasPositive = majorCards.some(card => [0,1,3,4,6,7,8,10,11,14,17,19,21].includes(card.number));
+                    const hasChallenging = majorCards.some(card => [12,13,15,16,18].includes(card.number));
+
+                    if (hasPositive && hasChallenging) {
+                        interpretation += "机遇与挑战并存的时期，你的心理状态反映了这种复杂性，既有成长的潜力也有需要克服的障碍。";
+                    } else if (hasPositive) {
+                        interpretation += "积极向上的阶段，内心充满力量和希望，有利于实现目标和建立良好的人际关系。";
+                    } else if (hasChallenging) {
+                        interpretation += "转变和反思的时期，可能面临一些困难和挑战，但这也是成长和觉醒的机会。";
+                    }
+
+                    interpretation += " 这些牌像一面镜子，帮助你更清晰地认识自己的内心世界，理解当前的心理状态及其可能的发展方向。</p>";
+
+                    return interpretation;
+                },
+
+                // 抽取并显示卡牌
+                drawCards() {
+                    // 先隐藏结果，制造重新抽取的效果
+                    this.showResult = false;
+
+                    // 短暂延迟后重新抽取并显示
+                    setTimeout(() => {
+                        this.majorCards = this.drawMajorArcana();
+                        this.minorCards = this.drawMinorArcana();
+                        this.interpretation = this.generateInterpretation(this.majorCards, this.minorCards);
+                        this.showResult = true;
+                    }, 500);
+                }
+            }
+        });
+
+        // 挂载应用
+        app.mount('#app');
+    </script>
+</body>
+</html>
